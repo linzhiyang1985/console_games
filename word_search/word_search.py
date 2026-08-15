@@ -3,6 +3,7 @@ from enum import Enum
 from random import choice, randint, shuffle
 import subprocess
 import os
+import pickle
 import keyboard
 
 @dataclass
@@ -85,12 +86,36 @@ class WordCell:
         return tile
 
 class WordBoard:
-    WORD_POOL = ["APPLE", "BRAIN", "CLOUD", "DRIVE", "EARTH", "FLAME", "GRAPE", "HEART", "IMAGE", "LUNCH", "MONEY", "NIGHT", "OCEAN", "PIANO", "RIVER", "SHARK", "TIGER", "VALUE", "WATER", "YOUTH", "ZEBRA", "BREAD", "CHAIR", "DANCE", "FRUIT", "GHOST", "HOUSE", "LEMON", "MUSIC", "PAPER", "RADIO", "SNAKE", "TABLE", "UNCLE", "VIDEO", "WORLD", "BEACH", "CLOCK", "DREAM", "FEAST"]
+    WORD_POOL = {}
     TARGET_WORD_COUNT = 6
 
+    @staticmethod
+    def load_word_pool():
+        if os.path.exists('voc.pickle'):
+            with open('voc.pickle', 'rb') as f:
+                return pickle.load(f)
+        else:
+            with open('voc.txt', 'r') as f:
+                voc = dict(line.strip().split('：') for line in f.readlines())
+                with open('voc.pickle', 'wb') as f:
+                    pickle.dump(voc, f)
+                return voc
+
+    @staticmethod
+    def load_word_pool_from_file(file_path: str):
+        with open(file_path, 'r') as f:
+            lines = f.readlines()
+            return [line.strip() for line in lines]
+
     def __init__(self, board_size: int = 10):
+        # singleton pattern
+        if not WordBoard.WORD_POOL:
+            WordBoard.WORD_POOL = WordBoard.load_word_pool()
+        ###
+
         self.board_size = board_size
         self.target_words = []
+        self.target_words_upper = []
         self.matched_words = []
         self.init_board()
         self.start_cell = None
@@ -98,12 +123,14 @@ class WordBoard:
     
     def init_board(self):
         self.board = [[WordCell() for _ in range(self.board_size)] for _ in range(self.board_size)]
-        shuffle(self.WORD_POOL)
+        words = list(self.WORD_POOL.keys())
+        shuffle(words)
         
-        for word in self.WORD_POOL:
+        for word in words:
             if self.place_word(word):
                 self.target_words.append(word)
                 if len(self.target_words) >= WordBoard.TARGET_WORD_COUNT:
+                    self.target_words_upper = [word.upper() for word in self.target_words]
                     break
         self.fill_empty_cells()
         self.board[0][0].set_status(WordCellStatus.highlight)
@@ -200,10 +227,10 @@ class WordBoard:
             self.end_cell = (x, y)
             ## check is in line, check match word
             if self.is_in_line(self.start_cell[0], self.start_cell[1], self.end_cell[0], self.end_cell[1]):
-                extracted_word, positions = self.extract_word(self.start_cell[0], self.start_cell[1], self.end_cell[0], self.end_cell[1])
+                extracted_word_upper, positions = self.extract_word(self.start_cell[0], self.start_cell[1], self.end_cell[0], self.end_cell[1])
                 if positions:
-                    if extracted_word in self.target_words:
-                        self.matched_words.append(extracted_word)
+                    if extracted_word_upper in self.target_words_upper:
+                        self.matched_words.append(self.target_words[self.target_words_upper.index(extracted_word_upper)])
                         for x, y in positions:
                             self.board[x][y].set_status(WordCellStatus.matched)
             ## reset
@@ -281,6 +308,9 @@ class Game:
             self.cursor_pos = new_pos
             self.board.set_status(*new_pos, WordCellStatus.highlight)
 
+    def select_cursor(self):
+        self.board.select_cell(*self.cursor_pos)
+
     def play(self):
         self.refresh_screen()
 
@@ -291,7 +321,7 @@ class Game:
             elif command in ('left', 'right', 'up', 'down'):
                 self.move_cursor(command)
             elif command == 'select':
-                self.board.select_cell(self.cursor_pos[0], self.cursor_pos[1])
+                self.select_cursor()
             
             self.refresh_screen()
             
@@ -303,7 +333,7 @@ class Game:
     
     def output_target_words(self):
         matched_color = Color.WHITE_FG
-        return '目标单词: ' + '  '.join([matched_color + w + Color.RESET_FG if w in self.matched_words else w for w in self.target_words])
+        return '目标单词: ' + '  '.join([matched_color + f'{w}({self.board.WORD_POOL[w]})' + Color.RESET_FG if w in self.matched_words else w for w in self.target_words])
 
     def output_hint(self):
         return '\n'.join(('提示: 寻找某个目标单词，点击开始字母，然后点击结束字母来选中。', '单词可以横、竖或斜向排列。'))
@@ -311,6 +341,21 @@ class Game:
 
 if __name__ == '__main__':
     game = Game()
+
+    # game.move_cursor('right')
+    # game.move_cursor('down')
+    # game.select_cursor()
+    # game.refresh_screen()
+    # input('按任意键继续...')
+
+    # game.move_cursor('right')
+    # game.move_cursor('right')
+    # game.move_cursor('down')
+    # game.move_cursor('down')
+    # game.select_cursor()
+    # game.refresh_screen()
+    # input('按任意键继续...')
+
     next_action = game.play()
     if not next_action:
         print('感谢游玩本游戏，再见！\nThanks for playing, good bye!')
