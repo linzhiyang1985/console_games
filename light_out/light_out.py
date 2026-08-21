@@ -63,6 +63,10 @@ class Light:
 
         return array
 
+
+## Online Solution:
+## https://www.geogebra.org/m/JexnDJpt#material/asbhnb2w
+
 class Game:
     def __init__(self, size=3):
         self.size = size
@@ -84,7 +88,7 @@ class Game:
                 c.off()
 
     def init_lights(self):
-        turn_on_count = random.randint(self.size * self.size // 4, self.size * self.size // 2)
+        turn_on_count = random.randint(self.size * self.size // 4, self.size * self.size)
         while turn_on_count > 0:
             r, c = random.randint(0, self.size - 1), random.randint(0, self.size - 1)
             if self.board[r][c].status == 0:
