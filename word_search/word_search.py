@@ -342,20 +342,6 @@ class Game:
 if __name__ == '__main__':
     game = Game()
 
-    # game.move_cursor('right')
-    # game.move_cursor('down')
-    # game.select_cursor()
-    # game.refresh_screen()
-    # input('按任意键继续...')
-
-    # game.move_cursor('right')
-    # game.move_cursor('right')
-    # game.move_cursor('down')
-    # game.move_cursor('down')
-    # game.select_cursor()
-    # game.refresh_screen()
-    # input('按任意键继续...')
-
     next_action = game.play()
     if not next_action:
         print('感谢游玩本游戏，再见！\nThanks for playing, good bye!')
