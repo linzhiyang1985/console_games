@@ -1,11 +1,3 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-Yahtzee (快艇骰子) - 命令行版
-支持人机对战和双人游玩
-界面参考复古Mac风格设计
-"""
-
 import random
 import os
 import sys
