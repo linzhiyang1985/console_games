@@ -882,15 +882,19 @@ def player_turn(player, players, current_idx, turn_num):
 
                 valid_choice = False
                 while not valid_choice:
-                    choice_str = get_input(render("  [R] 重掷选择 / [K] 保留全部计分 / [S] 刷新界面: ", Colors.YELLOW + Colors.BOLD))
-                    choice = re.findall(r'[rks]', choice_str.lower())
+                    choice_str = get_input(render("  [R] 重掷选择 / [K] 保留全部计分 / [S] 刷新界面 / [H] 查看规则: ", Colors.YELLOW + Colors.BOLD))
+                    choice = re.findall(r'[rksh]', choice_str.lower())
                     if choice:
                         choice = choice[0]
                     else:
                         continue
 
                     keep_str = choice_str.replace(choice,'')
-                    if choice.lower() == 'r':
+                    if choice == 'h':
+                        show_detailed_rules()
+                        print_game_screen(players, current_idx, turn_num)
+                        continue
+                    elif choice == 'r':
                         player_choose_keep(player, keep_str)
                         kept_count = sum(player.kept)
                         if kept_count == 5:
@@ -900,13 +904,14 @@ def player_turn(player, players, current_idx, turn_num):
                         do_roll_animation(player)
                         player.roll_count += 1
                         valid_choice = True
-                    elif choice.lower() in ['k', '保留', '计分']:
+                    elif choice == 'k':
                         player.kept = [True] * 5
+                        player.roll_count += 1 # 本次投掷也算数
                         valid_choice = True
-                    elif choice.lower() in ['s', 'score', '得分']:
+                    elif choice == 's':
                         print_game_screen(players, current_idx, turn_num)
                     else:
-                        print(render("  请选择 R、K 或 S", Colors.RED))
+                        print(render("  请选择 R、K、S 或 H", Colors.RED))
             else:
                 print(render(f"  AI 正在思考 (第{reroll+1}轮)...", Colors.MAGENTA + Colors.BOLD))
                 time.sleep(0.8)
@@ -1032,7 +1037,7 @@ def show_detailed_rules():
     print(render(f'║{" " * (width - 2)}║', Colors.CYAN + Colors.BOLD))
 
     print(render(f'╚{"═" * (width - 2)}╝', Colors.CYAN + Colors.BOLD))
-    input(render("\n  按 [Enter] 返回菜单...", Colors.CYAN + Colors.BOLD))
+    input(render("\n  按 [Enter] 返回...", Colors.CYAN + Colors.BOLD))
 
 def game(mode):
     """启动游戏"""
