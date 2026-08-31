@@ -4,6 +4,7 @@ import sys
 import time
 import re
 
+
 # ========== 颜色定义 ==========
 class Colors:
     BLACK = '\033[30m'
@@ -22,11 +23,36 @@ class Colors:
     BG_GRAY = '\033[100m'
     RESET = '\033[0m'
 
+import threading
+from playsound3 import playsound
+
+class LoopPlayer(threading.Thread):
+    def __init__(self):
+        super().__init__()
+        self.sound_file_path = 'sound/white_noise.mp3'
+        self.track_length = 262
+        self.sound_handle = None
+        self.is_stop = False
+        
+    def run(self):
+        start_time = time.time()
+        self.sound_handle = playsound(self.sound_file_path, block=False)
+        while not self.is_stop:
+            if time.time() - start_time >= self.track_length: # whole sound duration
+                # play random sound
+                self.sound_handle.stop()
+                self.sound_handle = playsound(self.sound_file_path, block=False)
+                start_time = time.time()
+            time.sleep(1)
+        self.sound_handle.stop()
+    
+    def stop(self):
+        self.is_stop = True
+
 def render(text, color):
     """带颜色的文本"""
     return f"{color}{text}{Colors.RESET}"
 
-CHINESE_CHAR_PATTERN = re.compile(r'[\u4e00-\u9fa5]{1}')  # 中文字符的Unicode范围
 WIDECHAR_PATTERN = re.compile(r'[\u3000-\uffff]{1}')  # 任意宽字符, 如Emoji
 
 # ========== 骰子ASCII艺术 ==========
@@ -1068,17 +1094,28 @@ def main():
         show_menu()
         choice = get_input(render("  请输入选项 [1-4]: ", Colors.YELLOW + Colors.BOLD),
                           lambda x: x in ['1', '2', '3', '4'])
-
+        mode = None
         if choice == '4':
             print()
             print(render("  感谢游玩，再见！", Colors.GREEN))
             sys.exit(0)
         elif choice == '1':
-            game(mode=1)
+            mode = 1
         elif choice == '2':
-            game(mode=2)
+            mode = 2
         elif choice == '3':
             show_detailed_rules()
+        
+        if mode is not None:
+            try:
+                background_sound = LoopPlayer()
+                background_sound.start()
+                game(mode=mode)
+            except Exception as ex:
+                print(ex)
+            finally:
+                background_sound.stop()
+            
 
 if __name__ == "__main__":
     main()
