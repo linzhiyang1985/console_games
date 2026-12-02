@@ -18,6 +18,7 @@ class Game:
         self.status = "ongoing"  # ongoing / white_wins / black_wins / draw
         self.result_reason = ""
         self.last_move: Optional[Move] = None
+        self.cursor_pos: Optional[Tuple[int, int]] = None
 
     # ---------- 查询 ----------
 
@@ -40,7 +41,43 @@ class Game:
             return "和棋"
         return "对局进行中"
 
-    # ---------- 走棋 ----------
+    # 移动光标
+    def move_cursor(self, direction: str, legal_moves: List[Move]) -> None:
+        if self.cursor_pos is None:
+            return
+        start_pos_list = sorted(list(set([move.start for move in legal_moves])))
+        r, c = self.cursor_pos
+        tr = r
+        tc = c
+
+        if direction == 'i':
+            while tr > 0:
+                tr -= 1
+                if tr in (p[0] for p in start_pos_list):
+                    tc = sorted([(abs(c-p[1]), p[1]) for p in start_pos_list if p[0] == tr])[0][1] # 距离当前点最近的
+                    break
+        elif direction == 'k':
+            while tr < 9:
+                tr += 1
+                if tr in (p[0] for p in start_pos_list):
+                    tc = sorted([(abs(c-p[1]), p[1]) for p in start_pos_list if p[0] == tr])[0][1] # 距离当前点最近的
+                    break
+        elif direction == 'j':
+            while tc > 0:
+                tc -= 1
+                if tc in (p[1] for p in start_pos_list):
+                    tr = sorted([(abs(r-p[0]), p[0]) for p in start_pos_list if p[1] == tc])[0][1] # 距离当前点最近的
+                    break
+        elif direction == 'l':
+            while tc < 9:
+                tc += 1
+                if tc in (p[1] for p in start_pos_list):
+                    tr = sorted([(abs(r-p[0]), p[0]) for p in start_pos_list if p[1] == tc])[0][1] # 距离当前点最近的
+                    break
+        if (tr, tc) in start_pos_list:
+            self.cursor_pos = (tr, tc)
+
+       # ---------- 走棋 ----------
 
     def make_move(self, move: Move) -> None:
         if self.is_over:
