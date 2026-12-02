@@ -120,8 +120,14 @@ def _capture_sequences(
     """
     found = False
     king = is_king(piece)
+    if king:
+        dirs = DIRECTIONS
+    else:
+        # 兵只能向前斜吃：白方 row 减小（向上），黑方 row 增大（向下）
+        forward = -1 if color == WHITE else 1
+        dirs = ((forward, -1), (forward, 1))
 
-    for dr, dc in DIRECTIONS:
+    for dr, dc in dirs:
         if king:
             # 飞行王：沿斜线寻找第一个阻挡物
             er, ec = r + dr, c + dc
