@@ -71,6 +71,28 @@ class Colors:
     BG_BRIGHT_CYAN = '\033[106m'
     BG_WHITE = '\033[107m'
 
+class InputHandler:
+    """命令行输入处理。
+    统一封装所有 input() 调用，集中处理 EOFError / KeyboardInterrupt，
+    避免在业务逻辑中散落重复的 try/except 样板代码。
+    """
+
+    @staticmethod
+    def read(prompt: str = "") -> Optional[str]:
+        """读取一行输入并去除首尾空白。
+
+        返回值约定：
+          - 正常输入（含空行）→ 返回对应的字符串（空行返回 ""）；
+          - 遇到 EOF / Ctrl+C → 返回 None。
+        调用方通过 `is None` 判断是否被中断，空串与中断可明确区分。
+        """
+        try:
+            return input(prompt).strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return None
+
+
 def side_name(color: int) -> str:
     return "白方" if color == rules.WHITE else "黑方"
 
@@ -78,7 +100,7 @@ def render(text, color):
     """带颜色的文本"""
     return f"{color}{text}{Colors.RESET}"
 
-def render_board(board: List[List[int]], last_move: Optional[Move]=None) -> str:
+def render_board(board: List[List[int]], last_move: Optional[Move]=None, cursor_pos: Optional[Tuple[int, int]]=None) -> str:
     lines = []
 
     if last_move:
@@ -86,7 +108,6 @@ def render_board(board: List[List[int]], last_move: Optional[Move]=None) -> str:
     else:
         moved_pos_list = []
 
-    
     head_border = ['   ╔'] + ['═' * 3, '╤'] * (rules.SIZE - 1) + ['═' * 3, '╗']
     tail_border = ['   ╚'] + ['═' * 3, '╧'] * (rules.SIZE - 1) + ['═' * 3, '╝']
     
@@ -97,7 +118,8 @@ def render_board(board: List[List[int]], last_move: Optional[Move]=None) -> str:
         for c in range(rules.SIZE):
             if rules.is_dark(r, c):
                 cells1.append(render(' ' + SYMBOLS[board[r][c]] + ' ', 
-                                        Colors.BG_BRIGHT_GREEN if (r, c) in moved_pos_list else Colors.BG_WHITE) + ('│' if c < rules.SIZE - 1 else '║'))
+                                        Colors.BG_BRIGHT_GREEN if (r, c) in moved_pos_list else \
+                                            (Colors.BG_BRIGHT_YELLOW if (r,c)==cursor_pos else Colors.BG_WHITE)) + ('│' if c < rules.SIZE - 1 else '║'))
             else:
                 cells1.append(' ' * 3 + ('│' if c < rules.SIZE - 1 else '║'))
             cells2.append('─' * 3 + ('┼' if c < rules.SIZE - 1 else '╢'))
@@ -131,12 +153,12 @@ def print_material(board: List[List[int]]) -> None:
     print(f"白方：兵 {wm} 王 {wk}    黑方：兵 {bm} 王 {bk}")
 
 
-def show_moves(moves: List[Move]) -> None:
-    entries = [f"{i:2d}. {rules.move_text(m)}" for i, m in enumerate(moves, 1)]
+def show_moves(moves: List[Move], bold_pos: Optional[Tuple[int, int]]=None) -> None:
+    entries = [render(f"{i:2d}. {rules.move_text(m)}", Colors.BOLD) if bold_pos and bold_pos == m.start else f"{i:2d}. {rules.move_text(m)}" for i, m in enumerate(moves, 1)]
     print("合法走法（请输入编号或坐标，例如 c3-d4、c3xe5xg7）：")
     for start in range(0, len(entries), 3):
         chunk = entries[start:start + 3]
-        print("   " + "   ".join(f"{e:<18}" for e in chunk))
+        print("   " + "   ".join((f"{e:<26}" if '\x1b' in e else f"{e:<18}") for e in chunk))
 
 
 def parse_move_input(text: str, moves: List[Move]) -> Tuple[Optional[Move], Optional[str]]:
@@ -207,11 +229,11 @@ def try_draw(game: Game, mode: str) -> bool:
         print("AI 拒绝了和棋请求。")
         return False
     other = -game.turn
-    try:
-        answer = input(f"请{side_name(other)}确认是否同意和棋 (y/N)：").strip().lower()
-    except (EOFError, KeyboardInterrupt):
+    answer = InputHandler.read(f"请{side_name(other)}确认是否同意和棋 (y/N)：")
+    if answer is None:
         return False
-    if answer in ("y", "yes", "是", "同意"):
+    answer = answer.lower()
+    if answer in ("y", "yes"):
         game.agree_draw()
         print("双方协议和棋。")
         return True
@@ -219,42 +241,47 @@ def try_draw(game: Game, mode: str) -> bool:
     return False
 
 
-def human_turn(game: Game, mode: str) -> str:
+def human_turn(game: Game, mode: str, legal_moves:List[Move]) -> str:
     """处理人类玩家的一个回合，返回动作：move/undo/resign/draw/quit。"""
     while True:
-        moves = game.legal_moves()
         print()
         print(f"===== 轮到 {side_name(game.turn)} =====")
-        show_moves(moves)
-        try:
-            raw = input("请输入走法编号/坐标（undo/u 悔棋，help/h/? 帮助）：").strip()
-        except (EOFError, KeyboardInterrupt):
+        show_moves(legal_moves, game.cursor_pos)
+        raw = InputHandler.read("请输入走法编号/坐标（undo/u 悔棋，help/h/? 帮助）：")
+        if raw is None:
             return "quit"
         if not raw:
             continue
+        
         command = raw.lower()
         if command in ("quit", "exit", "q"):
             return "quit"
-        if command in ("undo", "u"): #悔棋
+        elif command in ("undo", "u"): #悔棋
             if undo_for_human(game, mode):
                 print("已悔棋。")
                 return "undo"
             print("没有可悔的棋。")
             continue
-        if command in ("help", "h", "?"):
+        elif command in ("help", "h", "?"):
             show_help()
             continue
-        if command == "resign": #认输
+        elif command == "resign": #认输
             loser = game.turn
             game.resign(loser)
             print(f"{side_name(loser)}认输。")
             return "resign"
-        if command == "draw": #和棋
+        elif command == "draw": #和棋
             if try_draw(game, mode):
                 return "draw"
             continue
+        elif command in ('i', 'k', 'j', 'l'): # 移动光标，对应 上，下，左，右
+            game.move_cursor(command, legal_moves)
 
-        move, error = parse_move_input(raw, moves)
+            print()
+            print(render_board(game.board, game.last_move, game.cursor_pos))
+            continue
+
+        move, error = parse_move_input(raw, legal_moves)
         if error:
             print(error)
             continue
@@ -273,10 +300,10 @@ def ask_mode() -> Optional[str]:
         print("  1) 人机对战（你执白先行，AI 执黑）")
         print("  2) 双人对战（同一终端轮流走棋）")
         print("  q) 退出")
-        try:
-            choice = input("> ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
+        choice = InputHandler.read("> ")
+        if choice is None:
             return None
+        choice = choice.lower()
         if choice in ("1", "ai", "人机"):
             return MODE_AI
         if choice in ("2", "pvp", "双人"):
@@ -297,8 +324,13 @@ def play(mode: str) -> bool:
 
     while True:
         while not game.is_over:
+            legal_moves = game.legal_moves()
+            start_pos_list = sorted(list(set([move.start for move in legal_moves])))
+            if start_pos_list:
+                game.cursor_pos = start_pos_list[0]
+
             print()
-            print(render_board(game.board, game.last_move))
+            print(render_board(game.board, game.last_move, game.cursor_pos))
             print_material(game.board)
             if game.last_move is not None:
                 print(f"上一步：{rules.move_text(game.last_move)}")
@@ -312,7 +344,7 @@ def play(mode: str) -> bool:
                 game.make_move(move)
                 print(f"AI（黑方）走：{rules.move_text(move)}")
             else:
-                action = human_turn(game, mode)
+                action = human_turn(game, mode, legal_moves)
                 if action == "quit":
                     return False
 
@@ -325,12 +357,12 @@ def play(mode: str) -> bool:
         print(render_board(game.board))
 
         while True:
-            try:
-                choice = input(
-                    "回车再来一局；输入 undo 悔棋继续；输入 quit 退出："
-                ).strip().lower()
-            except (EOFError, KeyboardInterrupt):
+            choice = InputHandler.read(
+                "回车再来一局；输入 undo 悔棋继续；输入 quit 退出："
+            )
+            if choice is None:
                 return False
+            choice = choice.lower()
             if choice == "":
                 return True
             if choice in ("quit", "exit", "q"):
