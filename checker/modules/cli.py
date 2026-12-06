@@ -7,7 +7,7 @@ from typing import List, Optional, Tuple
 
 from . import rules
 from .ai import choose_move
-from .game import Game
+from .game import Game, SoundEffect
 from .rules import Move
 
 MODE_AI = "ai"
