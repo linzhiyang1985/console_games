@@ -168,7 +168,6 @@ class InputHandler:
             print()
             return None
 
-
 def side_name(color: int) -> str:
     return "白方" if color == rules.WHITE else "黑方"
 
@@ -322,7 +321,7 @@ def human_turn(game: Game, mode: str, legal_moves:List[Move]) -> str:
         print()
         print(f"===== 轮到 {side_name(game.turn)} =====")
         show_moves(legal_moves, game.cursor_pos)
-        prompt = "请输入走棋编号并回车，其他指令不需回车：u悔棋，s认输，d议和棋，h显示帮助， q退出）："
+        prompt = "请输入走棋编号并回车，其他指令包括：i、k、j、l移动光标，u悔棋，s认输，d议和棋，h显示帮助， q退出）："
 
         # print(prompt, end="")
         # command = InputHandler().get_command()
@@ -436,6 +435,7 @@ def play(mode: str) -> bool:
                 if action == "quit":
                     return False
 
+        SoundEffect.play_win()
         print()
         print("=" * 46)
         print(f"对局结束：{game.status_text()}")
