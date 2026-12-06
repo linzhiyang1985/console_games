@@ -1,9 +1,24 @@
 """对局状态管理：走棋、悔棋、胜负与和棋判定。"""
 
 from typing import List, Optional
+from playsound3 import playsound
 
 from . import rules
 from .rules import Move
+
+
+class SoundEffect:
+    @staticmethod
+    def play_move():
+        playsound(r'./sound/move.wav', block=True)
+    
+    @staticmethod
+    def play_win():
+        playsound(r'sound/done.wav', block=True)
+    
+    @staticmethod
+    def play_capture():
+        playsound(r'sound/capture.mp3', block=True)
 
 
 class Game:
@@ -46,34 +61,57 @@ class Game:
         if self.cursor_pos is None:
             return
         start_pos_list = sorted(list(set([move.start for move in legal_moves])))
+
         r, c = self.cursor_pos
         tr = r
         tc = c
 
         if direction == 'i':
-            while tr > 0:
-                tr -= 1
-                if tr in (p[0] for p in start_pos_list):
-                    tc = sorted([(abs(c-p[1]), p[1]) for p in start_pos_list if p[0] == tr])[0][1] # 距离当前点最近的
-                    break
+            upper_pos = [p for p in start_pos_list if p[0] < tr]
+            same_col_pos = [p for p in upper_pos if p[1] == tc]
+            if same_col_pos:
+                tr, tc = sorted(same_col_pos, key=lambda p: p[0])[-1] # 同一列最接近的
+            else:
+                if upper_pos:
+                    while tr > 0:
+                        tr -= 1
+                        if tr in (p[0] for p in upper_pos):
+                            tc = sorted([(abs(c-p[1]), p[1]) for p in start_pos_list if p[0] == tr])[0][1] # 距离当前点最近的
+                            break
         elif direction == 'k':
-            while tr < 9:
-                tr += 1
-                if tr in (p[0] for p in start_pos_list):
-                    tc = sorted([(abs(c-p[1]), p[1]) for p in start_pos_list if p[0] == tr])[0][1] # 距离当前点最近的
-                    break
+            lower_pos = [p for p in start_pos_list if p[0] > tr]
+            same_col_pos = [p for p in lower_pos if p[1] == tc]
+            if same_col_pos:
+                tr, tc = sorted(same_col_pos, key=lambda p: p[0])[0] # 同一列最接近的
+            else:
+                if lower_pos:
+                    while tr < 9:
+                        tr += 1
+                        if tr in (p[0] for p in start_pos_list):
+                            tc = sorted([(abs(c-p[1]), p[1]) for p in start_pos_list if p[0] == tr])[0][1] # 距离当前点最近的
+                            break
         elif direction == 'j':
-            while tc > 0:
-                tc -= 1
-                if tc in (p[1] for p in start_pos_list):
-                    tr = sorted([(abs(r-p[0]), p[0]) for p in start_pos_list if p[1] == tc])[0][1] # 距离当前点最近的
-                    break
+            lefter_pos = [p for p in start_pos_list if p[1] < tc]
+            same_row_pos = [p for p in lefter_pos if p[0] == tr]
+            if same_row_pos:
+                tr, tc = sorted(same_row_pos, key=lambda p: p[1])[-1] # 同一行最接近的
+            else:
+                while tc > 0:
+                    tc -= 1
+                    if tc in (p[1] for p in start_pos_list):
+                        tr = sorted([(abs(r-p[0]), p[0]) for p in start_pos_list if p[1] == tc])[0][1] # 距离当前点最近的
+                        break
         elif direction == 'l':
-            while tc < 9:
-                tc += 1
-                if tc in (p[1] for p in start_pos_list):
-                    tr = sorted([(abs(r-p[0]), p[0]) for p in start_pos_list if p[1] == tc])[0][1] # 距离当前点最近的
-                    break
+            righter_pos = [p for p in start_pos_list if p[1] > tc]
+            same_row_pos = [p for p in righter_pos if p[0] == tr]
+            if same_row_pos:
+                tr, tc = sorted(same_row_pos, key=lambda p: p[1])[0] # 同一行最接近的
+            else:
+                while tc < 9:
+                    tc += 1
+                    if tc in (p[1] for p in start_pos_list):
+                        tr = sorted([(abs(r-p[0]), p[0]) for p in start_pos_list if p[1] == tc])[0][1] # 距离当前点最近的
+                        break
         if (tr, tc) in start_pos_list:
             self.cursor_pos = (tr, tc)
 
@@ -89,6 +127,10 @@ class Game:
         self.history.append(self._snapshot())
 
         rules.apply_move(self.board, move)
+        if move.is_capture:
+            SoundEffect.play_capture()
+        else:
+            SoundEffect.play_move()
 
         # 50 回合规则：连续只有王移动且无吃子、无兵移动
         if move.is_capture or abs(piece) == 1:
